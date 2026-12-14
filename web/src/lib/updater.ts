@@ -1,0 +1,65 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+
+export interface AppVersionInfo {
+  versionCode: number;
+  versionName: string;
+}
+
+export interface RemoteVersionManifest {
+  versionCode: number;
+  versionName: string;
+  apkUrl: string;
+  releaseNotes?: string;
+}
+
+interface ApkUpdaterPlugin {
+  getAppVersion(): Promise<AppVersionInfo>;
+  downloadAndInstall(options: { url: string }): Promise<void>;
+  addListener(
+    eventName: "downloadProgress",
+    listenerFunc: (info: { progress: number }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const ApkUpdater = registerPlugin<ApkUpdaterPlugin>("ApkUpdater");
+
+export function isAndroidNative(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+}
+
+export function isIosSafariNotStandalone(): boolean {
+  if (typeof window === "undefined" || Capacitor.isNativePlatform()) return false;
+  const ua = window.navigator.userAgent;
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    Boolean((window.navigator as { standalone?: boolean }).standalone);
+  return isIos && !isStandalone;
+}
+
+const UPDATE_BASE = (import.meta.env.VITE_UPDATE_BASE ?? "").replace(/\/+$/, "");
+
+export async function fetchRemoteVersion(): Promise<RemoteVersionManifest | null> {
+  try {
+    const res = await fetch(`${UPDATE_BASE}/version.json?t=${Date.now()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<RemoteVersionManifest>;
+    if (
+      typeof data.versionCode !== "number" ||
+      typeof data.versionName !== "string" ||
+      typeof data.apkUrl !== "string"
+    ) {
+      return null;
+    }
+    return {
+      versionCode: data.versionCode,
+      versionName: data.versionName,
+      apkUrl: data.apkUrl,
+      releaseNotes: data.releaseNotes,
+    };
+  } catch {
+    return null;
+  }
+}

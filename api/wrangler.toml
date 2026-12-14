@@ -1,0 +1,17 @@
+name = "tai-nan-la-ji-che-api"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tainan-trash-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "drizzle"
+
+[[kv_namespaces]]
+binding = "GEOCACHE"
+id = "00000000000000000000000000000000"
+
+[triggers]
+# 每週日 18:00 UTC（台灣時間週一凌晨 02:00）自動同步清運點資料
+crons = ["0 18 * * 0"]

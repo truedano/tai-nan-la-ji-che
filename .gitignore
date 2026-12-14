@@ -1,0 +1,26 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo*
+
+# Cloudflare Wrangler local state & secrets
+.wrangler/
+.dev.vars
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Android signing keys & build artifacts
+*.keystore
+*.jks
+*.p12
+*.apk
+*.aab
+
+# OS / Editor
+.DS_Store
+Thumbs.db
