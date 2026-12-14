@@ -93,13 +93,13 @@ jobs:
           files: "tainan-trash-${{ steps.ver.outputs.tag }}.apk"
 
       - name: Update version.json & Deploy Pages
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         working-directory: web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          cat > dist/version.json <<EOF
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            cat > dist/version.json <<EOF
           {
             "versionCode": ${{ steps.ver.outputs.code }},
             "versionName": "${{ steps.ver.outputs.name }}",
@@ -107,4 +107,5 @@ jobs:
             "releaseNotes": "${{ steps.ver.outputs.notes }}"
           }
           EOF
-          npx wrangler pages deploy dist --project-name=tai-nan-la-ji-che
+            npx wrangler pages deploy dist --project-name=tai-nan-la-ji-che
+          fi
