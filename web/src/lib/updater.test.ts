@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchRemoteVersion } from "./updater";
+import { detectPlatformLabel, fetchRemoteVersion, formatAppVersion } from "./updater";
 
 describe("fetchRemoteVersion", () => {
   afterEach(() => {
@@ -41,5 +41,68 @@ describe("fetchRemoteVersion", () => {
       }),
     );
     expect(await fetchRemoteVersion()).toBeNull();
+  });
+});
+
+describe("formatAppVersion", () => {
+  it("formats web version with v prefix without duplicating it", () => {
+    expect(formatAppVersion("1.0.0")).toBe("v1.0.0");
+    expect(formatAppVersion("v1.2.3")).toBe("v1.2.3");
+  });
+
+  it("includes versionCode or build id when provided", () => {
+    expect(formatAppVersion("1.2.0", 12)).toBe("v1.2.0 (12)");
+    expect(formatAppVersion("v1.2.0", 12)).toBe("v1.2.0 (12)");
+    expect(formatAppVersion("1.0.0", "a1b2c3d")).toBe("v1.0.0 (a1b2c3d)");
+    expect(formatAppVersion("1.0.0", "")).toBe("v1.0.0");
+  });
+
+  it("includes platform label when provided", () => {
+    expect(formatAppVersion("1.0.0", 12, "Android")).toBe("Android v1.0.0 (12)");
+    expect(formatAppVersion("1.0.0", "a1b2c3d", "iOS PWA")).toBe("iOS PWA v1.0.0 (a1b2c3d)");
+    expect(formatAppVersion("1.0.0", undefined, "Web")).toBe("Web v1.0.0");
+  });
+
+  it("falls back to dev when versionName is empty", () => {
+    expect(formatAppVersion("")).toBe("dev");
+  });
+});
+
+describe("detectPlatformLabel", () => {
+  it("detects native Android and iOS", () => {
+    expect(detectPlatformLabel({ isNative: true, platform: "android", isStandalone: false, userAgent: "" })).toBe(
+      "Android",
+    );
+    expect(detectPlatformLabel({ isNative: true, platform: "ios", isStandalone: false, userAgent: "" })).toBe("iOS");
+  });
+
+  it("detects standalone PWA on iOS and other platforms", () => {
+    expect(
+      detectPlatformLabel({
+        isNative: false,
+        platform: "web",
+        isStandalone: true,
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+      }),
+    ).toBe("iOS PWA");
+    expect(
+      detectPlatformLabel({
+        isNative: false,
+        platform: "web",
+        isStandalone: true,
+        userAgent: "Mozilla/5.0 (Linux; Android 14)",
+      }),
+    ).toBe("PWA");
+  });
+
+  it("falls back to Web for regular browsers", () => {
+    expect(
+      detectPlatformLabel({
+        isNative: false,
+        platform: "web",
+        isStandalone: false,
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+      }),
+    ).toBe("Web");
   });
 });

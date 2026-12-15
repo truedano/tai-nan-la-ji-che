@@ -27,6 +27,7 @@ import {
   taipeiNow,
   walkMinutes,
 } from "./lib/schedule";
+import { ApkUpdater, detectPlatformLabel, formatAppVersion, isAndroidNative } from "./lib/updater";
 
 interface Center {
   lat: number;
@@ -132,11 +133,29 @@ export function App() {
   const [listLimit, setListLimit] = useState(60);
   const [searchArgs, setSearchArgs] = useState<{ keyword: string; district: string } | null>(null);
   const [now, setNow] = useState(taipeiNow);
+  const [appVersion, setAppVersion] = useState(() =>
+    formatAppVersion(
+      typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "",
+      typeof __APP_BUILD__ !== "undefined" ? __APP_BUILD__ : "",
+      detectPlatformLabel(),
+    ),
+  );
   const rowRefs = useRef(new Map<number, HTMLLIElement>());
 
   useEffect(() => {
     const t = setInterval(() => setNow(taipeiNow()), 30_000);
     return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!isAndroidNative()) return;
+    ApkUpdater.getAppVersion()
+      .then((info) => {
+        setAppVersion(formatAppVersion(info.versionName, info.versionCode, detectPlatformLabel()));
+      })
+      .catch(() => {
+        // Keep web fallback version if native version lookup fails
+      });
   }, []);
 
   const state = useQuery({ queryKey: ["state"], queryFn: api.getState });
@@ -485,7 +504,7 @@ export function App() {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="例如：台南市東區中華東路三段100號"
-                className="min-h-12 flex-1 rounded-[var(--radius)] border-0 bg-white px-4 text-base text-[#17211c] outline-none placeholder:text-[#7a8a81]"
+                className="min-h-12 min-w-0 flex-1 rounded-[var(--radius)] border-0 bg-white px-4 text-base text-[#17211c] outline-none placeholder:text-[#7a8a81]"
               />
               <button
                 type="submit"
@@ -1154,6 +1173,7 @@ export function App() {
               上次更新發生錯誤：{state.data.lastRefreshError}
             </p>
           )}
+          <p className="mt-2">版本：{appVersion}</p>
         </footer>
       </div>
     </div>

@@ -63,3 +63,50 @@ export async function fetchRemoteVersion(): Promise<RemoteVersionManifest | null
     return null;
   }
 }
+
+export interface PlatformEnv {
+  isNative: boolean;
+  platform: string;
+  isStandalone: boolean;
+  userAgent: string;
+}
+
+export function detectPlatformLabel(env?: PlatformEnv): string {
+  const resolved: PlatformEnv = env ?? {
+    isNative: Capacitor.isNativePlatform(),
+    platform: Capacitor.getPlatform(),
+    isStandalone:
+      typeof window !== "undefined" &&
+      (window.matchMedia("(display-mode: standalone)").matches ||
+        Boolean((window.navigator as { standalone?: boolean }).standalone)),
+    userAgent: typeof window !== "undefined" ? window.navigator.userAgent : "",
+  };
+
+  if (resolved.isNative) {
+    if (resolved.platform === "android") return "Android";
+    if (resolved.platform === "ios") return "iOS";
+    return resolved.platform;
+  }
+  if (resolved.isStandalone) {
+    return /iPhone|iPad|iPod/i.test(resolved.userAgent) ? "iOS PWA" : "PWA";
+  }
+  return "Web";
+}
+
+export function formatAppVersion(
+  versionName: string,
+  buildId?: number | string,
+  platformLabel?: string,
+): string {
+  const trimmed = versionName.trim();
+  if (!trimmed) return "dev";
+  const normalized = trimmed.startsWith("v") ? trimmed : `v${trimmed}`;
+  const buildText =
+    typeof buildId === "number"
+      ? buildId > 0
+        ? String(buildId)
+        : ""
+      : (buildId ?? "").trim();
+  const base = buildText ? `${normalized} (${buildText})` : normalized;
+  return platformLabel ? `${platformLabel} ${base}` : base;
+}

@@ -41,6 +41,7 @@ jobs:
         env:
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
           VITE_UPDATE_BASE: ${{ vars.VITE_UPDATE_BASE }}
+          VITE_APP_COMMIT: ${{ github.sha }}
         run: |
           npm ci
           npm test
