@@ -1,5 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectPlatformLabel, fetchRemoteVersion, formatAppVersion } from "./updater";
+import { detectPlatformLabel, fetchRemoteVersion, formatAppVersion, isStandalonePwa } from "./updater";
+
+describe("isStandalonePwa", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns true when display-mode is standalone", () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+    expect(isStandalonePwa()).toBe(true);
+  });
+
+  it("returns false when not in standalone mode", () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+    expect(isStandalonePwa()).toBe(false);
+  });
+});
 
 describe("fetchRemoteVersion", () => {
   afterEach(() => {

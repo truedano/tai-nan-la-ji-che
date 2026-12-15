@@ -8,6 +8,8 @@
 
 ## 繁體中文
 
+- **線上網址**：https://tai-nan-la-ji-che.pages.dev/
+
 台南市垃圾車清運站點與班表查詢工具，幫助你快速確認今天還有哪些班次、距離多遠與如何前往。
 
 ### 主要功能
@@ -17,8 +19,13 @@
 - **步行時間與導航**：顯示預估步行時間，並提供 Google 地圖一鍵導航。
 - **互動地圖**：在地圖上檢視各清運站點位置與詳細資訊。
 - **多平台支援**：
-  - **網頁 / PWA**：可用手機或電腦瀏覽器開啟，iOS Safari 可使用「加入主畫面」當作 App 使用，有新版時會跳出更新提示。
+  - **網頁 / PWA**：開啟即用，支援一鍵加入手機桌面當作獨立 App 使用，有新版時會跳出更新提示。
   - **Android App**：可從 GitHub Releases 下載安裝 APK，開啟 App 時會自動檢查並提示更新。
+
+### 如何加入手機桌面（當作 App 使用）
+
+- **Android（Chrome / Edge）**：用 Chrome 打開 https://tai-nan-la-ji-che.pages.dev/ 後，點擊畫面底部跳出的 **「一鍵安裝」** 橫幅（或點瀏覽器右上角選單 `⋮` → **「安裝應用程式」／「加到主畫面」**）即可。
+- **iOS（iPhone / iPad Safari）**：用 **Safari** 打開 https://tai-nan-la-ji-che.pages.dev/ → 點下方 **「分享」** 按鈕 → 選擇 **「加入主畫面」** 即可。
 
 ### 使用方式
 
@@ -32,6 +39,8 @@
 
 ## English
 
+- **Live Web App**: https://tai-nan-la-ji-che.pages.dev/
+
 A Tainan City garbage truck collection point and schedule lookup tool to help you quickly check remaining pickups for today, distance, and directions.
 
 ### Features
@@ -41,8 +50,13 @@ A Tainan City garbage truck collection point and schedule lookup tool to help yo
 - **Walking Time & Navigation**: Estimates walking time and provides one-tap Google Maps navigation.
 - **Interactive Map**: View collection points and their details directly on the map.
 - **Cross-Platform**:
-  - **Web / PWA**: Works in desktop and mobile browsers. On iOS Safari, use "Add to Home Screen" for an app-like experience with update notifications.
+  - **Web / PWA**: Works in desktop and mobile browsers, and can be added to your phone's home screen as a standalone app with update notifications.
   - **Android App**: Download and install the APK from GitHub Releases; the app automatically checks for and prompts updates on launch.
+
+### Add to Home Screen
+
+- **Android (Chrome / Edge)**: Open https://tai-nan-la-ji-che.pages.dev/ and tap the **"一鍵安裝" (Install)** banner at the bottom (or open the browser menu `⋮` → **Install app / Add to Home screen**).
+- **iOS (Safari)**: Open https://tai-nan-la-ji-che.pages.dev/ in **Safari** → tap the **Share** button → **Add to Home Screen**.
 
 ### How to Use
 

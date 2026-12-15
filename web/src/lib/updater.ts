@@ -27,14 +27,24 @@ export function isAndroidNative(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 
+export interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    Boolean((window.navigator as { standalone?: boolean }).standalone)
+  );
+}
+
 export function isIosSafariNotStandalone(): boolean {
   if (typeof window === "undefined" || Capacitor.isNativePlatform()) return false;
   const ua = window.navigator.userAgent;
   const isIos = /iPhone|iPad|iPod/i.test(ua);
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    Boolean((window.navigator as { standalone?: boolean }).standalone);
-  return isIos && !isStandalone;
+  return isIos && !isStandalonePwa();
 }
 
 const UPDATE_BASE = (import.meta.env.VITE_UPDATE_BASE ?? "").replace(/\/+$/, "");

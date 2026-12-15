@@ -5,10 +5,13 @@ import {
   fetchRemoteVersion,
   isAndroidNative,
   isIosSafariNotStandalone,
+  isStandalonePwa,
+  type BeforeInstallPromptEvent,
   type RemoteVersionManifest,
 } from "../lib/updater";
 
 const IOS_HINT_DISMISSED_KEY = "tainan-trash:ios-a2hs-dismissed";
+const PWA_INSTALL_DISMISSED_KEY = "tainan-trash:pwa-install-dismissed";
 
 export function UpdateBanner() {
   const {
@@ -21,12 +24,41 @@ export function UpdateBanner() {
   const [progress, setProgress] = useState<number | null>(null);
   const [apkError, setApkError] = useState<string | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     if (isIosSafariNotStandalone() && !localStorage.getItem(IOS_HINT_DISMISSED_KEY)) {
       setShowIosHint(true);
     }
   }, []);
+
+  useEffect(() => {
+    if (isAndroidNative() || isStandalonePwa() || localStorage.getItem(PWA_INSTALL_DISMISSED_KEY)) {
+      return;
+    }
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  async function handlePwaInstall() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === "accepted") {
+      setInstallPrompt(null);
+    }
+  }
 
   useEffect(() => {
     if (!isAndroidNative()) return;
@@ -141,6 +173,34 @@ export function UpdateBanner() {
                 {downloading ? "下載中…" : "立即下載並安裝"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {installPrompt && !needRefresh && (
+        <div className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--accent)] bg-[var(--surface)] px-4 py-3 shadow-lg">
+          <div className="min-w-0">
+            <p className="text-sm font-bold">加到手機桌面</p>
+            <p className="text-xs text-[var(--dim)]">安裝為獨立 App，打開即可秒查班表</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem(PWA_INSTALL_DISMISSED_KEY, "1");
+                setInstallPrompt(null);
+              }}
+              className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--dim)]"
+            >
+              稍後
+            </button>
+            <button
+              type="button"
+              onClick={handlePwaInstall}
+              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--on-accent)]"
+            >
+              一鍵安裝
+            </button>
           </div>
         </div>
       )}
