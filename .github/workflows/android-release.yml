@@ -108,5 +108,5 @@ jobs:
             "releaseNotes": "${{ steps.ver.outputs.notes }}"
           }
           EOF
-            npx wrangler pages deploy dist --project-name=tai-nan-la-ji-che
+            npx wrangler pages deploy dist --project-name=tai-nan-la-ji-che --branch=main
           fi
