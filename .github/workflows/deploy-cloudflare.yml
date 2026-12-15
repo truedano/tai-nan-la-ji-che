@@ -47,6 +47,21 @@ jobs:
           npm test
           npm run build
 
+      - name: Preserve live Android version.json if present
+        working-directory: web
+        env:
+          VITE_UPDATE_BASE: ${{ vars.VITE_UPDATE_BASE }}
+        run: |
+          BASE="${VITE_UPDATE_BASE%/}"
+          if [ -n "$BASE" ] && curl -fsSL "${BASE}/version.json?t=$(date +%s)" -o dist/version.json.remote; then
+            if node -e 'const d = JSON.parse(require("fs").readFileSync("dist/version.json.remote", "utf8")); if (typeof d.versionCode !== "number" || !d.apkUrl) process.exit(1);'; then
+              mv dist/version.json.remote dist/version.json
+              echo "Preserved remote version.json"
+            else
+              rm -f dist/version.json.remote
+            fi
+          fi
+
       - name: Deploy Web & PWA to Cloudflare Pages
         working-directory: web
         env:
