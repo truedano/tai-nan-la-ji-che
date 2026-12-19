@@ -29,6 +29,8 @@ export interface AppStateResponse {
   sourceUpdatedAt: string | null;
   lastRefreshAt: string | null;
   lastRefreshError: string | null;
+  notice?: string | null;
+  noticeUrl?: string | null;
   districts: string[];
 }
 

@@ -3,6 +3,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LeafletMap, type MapMarker } from "./components/LeafletMap";
+import { RecycleGuide } from "./components/RecycleGuide";
 import { UpdateBanner } from "./components/UpdateBanner";
 import {
   api,
@@ -16,6 +17,13 @@ import {
   saveFavorite,
   type Favorite,
 } from "./lib/favorites";
+import {
+  cancelStopNotification,
+  loadReminders,
+  scheduleStopNotification,
+  type LeadMinutes,
+  type StopReminder,
+} from "./lib/reminders";
 import {
   WEEKDAY_LABEL,
   computeDayRuns,
@@ -49,6 +57,7 @@ const PRECISION_LABEL: Record<Candidate["precision"], string> = {
 };
 
 const TAINAN_CENTER = { lat: 22.9998, lng: 120.227 };
+const EPA_ANNOUNCEMENT_URL = "https://web.tainan.gov.tw/epb/";
 
 function navUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
@@ -133,6 +142,11 @@ export function App() {
   const [listLimit, setListLimit] = useState(60);
   const [searchArgs, setSearchArgs] = useState<{ keyword: string; district: string } | null>(null);
   const [now, setNow] = useState(taipeiNow);
+  const androidNative = isAndroidNative();
+  const [reminders, setReminders] = useState<StopReminder[]>(loadReminders);
+  const [reminderPickerStopId, setReminderPickerStopId] = useState<number | null>(null);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [appVersion, setAppVersion] = useState(() =>
     formatAppVersion(
       typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "",
@@ -384,6 +398,51 @@ export function App() {
     }
   }
 
+  const reminderMap = useMemo(
+    () => new Map(reminders.map((r) => [r.stopId, r])),
+    [reminders],
+  );
+
+  async function handleSetReminder(stop: StopItem, leadMinutes: LeadMinutes) {
+    setReminderError(null);
+    setReminderStatus(null);
+    try {
+      const updated = await scheduleStopNotification({
+        stopId: stop.id,
+        district: stop.district,
+        village: stop.village,
+        location: stop.location,
+        stopMinutes: stop.minutes,
+        garbageDays: stop.garbageDays,
+        leadMinutes,
+      });
+      setReminders(updated);
+      setReminderPickerStopId(null);
+      setReminderStatus(
+        `已設定「${stop.location}」於垃圾車到站前 ${leadMinutes} 分鐘提醒`,
+      );
+    } catch (err) {
+      setReminderError(err instanceof Error ? err.message : "設定提醒失敗");
+    }
+  }
+
+  async function handleCancelReminder(stop: {
+    id: number;
+    location: string;
+    garbageDays: string;
+  }) {
+    setReminderError(null);
+    setReminderStatus(null);
+    try {
+      const updated = await cancelStopNotification(stop.id, stop.garbageDays);
+      setReminders(updated);
+      setReminderPickerStopId(null);
+      setReminderStatus(`已取消「${stop.location}」的到站提醒`);
+    } catch (err) {
+      setReminderError(err instanceof Error ? err.message : "取消提醒失敗");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg)] pb-safe text-[var(--text)]">
       <UpdateBanner />
@@ -575,6 +634,53 @@ export function App() {
           </div>
           {locateError && <p role="alert" className="mt-2 text-sm text-[#ffd9a8]">{locateError}</p>}
         </header>
+
+        {state.data?.notice ? (
+          <section
+            role="status"
+            aria-label="停收與清運異動公告"
+            className="mt-4 rounded-[var(--radius)] border border-[#e8a020] bg-[#fbeed3] px-4 py-3 text-sm leading-6 text-[#6b4700] dark:bg-[#3a2c10] dark:text-[#ffd9a8]"
+          >
+            <p className="font-bold">清運異動公告：{state.data.notice}</p>
+            <a
+              href={state.data.noticeUrl || EPA_ANNOUNCEMENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-block font-semibold underline"
+            >
+              查看臺南市環保局官方公告 ↗
+            </a>
+          </section>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] bg-[var(--surface)] px-4 py-2.5 text-xs text-[var(--dim)]">
+            <span>連假、颱風或臨時停收異動，請以官方公告為準</span>
+            <a
+              href={EPA_ANNOUNCEMENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--accent)] underline"
+            >
+              臺南市環保局公告 ↗
+            </a>
+          </div>
+        )}
+
+        {androidNative && reminderStatus && (
+          <p
+            role="status"
+            className="mt-3 rounded-[var(--radius)] bg-[#e7f0ea] px-4 py-2.5 text-sm font-medium text-[#0b5d43] dark:bg-[#1d2f27] dark:text-[#7fd4ae]"
+          >
+            {reminderStatus}
+          </p>
+        )}
+        {androidNative && reminderError && (
+          <p
+            role="alert"
+            className="mt-3 rounded-[var(--radius)] bg-red-100 px-4 py-2.5 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200"
+          >
+            {reminderError}
+          </p>
+        )}
 
         {pickOpen && (
           <section
@@ -807,7 +913,7 @@ export function App() {
                       : "——現在出門來得及"}
                   </span>
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <a
                     href={navUrl(nextRun.lat, nextRun.lng)}
                     target="_blank"
@@ -816,8 +922,51 @@ export function App() {
                   >
                     <NavIcon /> Google 地圖導航
                   </a>
+                  {androidNative && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReminderPickerStopId((cur) =>
+                          cur === nextRun.id ? null : nextRun.id,
+                        )
+                      }
+                      className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius)] bg-white/20 px-3 text-sm font-semibold text-white"
+                    >
+                      {reminderMap.has(nextRun.id)
+                        ? `已設 ${reminderMap.get(nextRun.id)!.leadMinutes}分前提醒`
+                        : "設到站提醒"}
+                    </button>
+                  )}
                   <RunBadges stop={nextRun} weekday={viewWeekday} onDark />
                 </div>
+                {androidNative && reminderPickerStopId === nextRun.id && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-white/15 p-2.5">
+                    <span className="text-xs font-medium text-white/90">提前提醒：</span>
+                    {([5, 10, 15] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSetReminder(nextRun, m)}
+                        className={`min-h-9 rounded-full px-3 text-xs font-bold ${
+                          reminderMap.get(nextRun.id)?.leadMinutes === m
+                            ? "bg-[#ffc95e] text-[#2a1c00]"
+                            : "bg-white text-[#0b5d43]"
+                        }`}
+                      >
+                        {m} 分鐘
+                      </button>
+                    ))}
+                    {reminderMap.has(nextRun.id) && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancelReminder(nextRun)}
+                        className="min-h-9 rounded-full bg-red-600 px-3 text-xs font-bold text-white"
+                      >
+                        取消提醒
+                      </button>
+                    )}
+                  </div>
+                )}
               </section>
             )}
 
@@ -919,16 +1068,66 @@ export function App() {
                             {fmtDistance(stop.distanceM)}・步行約 {walkMinutes(stop.distanceM)} 分鐘（估計）
                           </span>
                         </button>
-                        <a
-                          href={navUrl(stop.lat, stop.lng)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`用 Google 地圖導航到 ${stop.location}`}
-                          className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-[#e7f0ea] px-3 text-sm font-semibold text-[#0b5d43] dark:bg-[#1d2f27] dark:text-[#7fd4ae]"
-                        >
-                          <NavIcon /> 導航
-                        </a>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {androidNative && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReminderPickerStopId((cur) =>
+                                  cur === stop.id ? null : stop.id,
+                                )
+                              }
+                              aria-label={`設定 ${stop.location} 到站提醒`}
+                              className={`min-h-11 rounded-full px-3 text-xs font-semibold ${
+                                reminderMap.has(stop.id)
+                                  ? "bg-[#fbeed3] text-[#8a5a00] dark:bg-[#3a2c10] dark:text-[#ffc95e]"
+                                  : "bg-[var(--bg)] text-[var(--dim)]"
+                              }`}
+                            >
+                              {reminderMap.has(stop.id)
+                                ? `${reminderMap.get(stop.id)!.leadMinutes}分前`
+                                : "提醒"}
+                            </button>
+                          )}
+                          <a
+                            href={navUrl(stop.lat, stop.lng)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`用 Google 地圖導航到 ${stop.location}`}
+                            className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-[#e7f0ea] px-3 text-sm font-semibold text-[#0b5d43] dark:bg-[#1d2f27] dark:text-[#7fd4ae]"
+                          >
+                            <NavIcon /> 導航
+                          </a>
+                        </div>
                       </div>
+                      {androidNative && reminderPickerStopId === stop.id && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
+                          <span className="text-xs text-[var(--dim)]">到站前提醒：</span>
+                          {([5, 10, 15] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => handleSetReminder(stop, m)}
+                              className={`min-h-9 rounded-full px-3 text-xs font-semibold ${
+                                reminderMap.get(stop.id)?.leadMinutes === m
+                                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                                  : "bg-[var(--bg)] text-[var(--text)]"
+                              }`}
+                            >
+                              {m} 分鐘
+                            </button>
+                          ))}
+                          {reminderMap.has(stop.id) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelReminder(stop)}
+                              className="min-h-9 rounded-full bg-red-600 px-3 text-xs font-semibold text-white"
+                            >
+                              取消
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1133,6 +1332,45 @@ export function App() {
             )}
           </section>
         )}
+
+        {androidNative && reminders.length > 0 && (
+          <section className="mt-8" aria-label="已設定的到站提醒">
+            <h2 className="font-bold">已設定的到站提醒（{reminders.length} 站）</h2>
+            <ul className="mt-3 divide-y divide-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+              {reminders.map((r) => (
+                <li key={r.stopId} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="font-bold tabular-nums">{fmtTime(r.stopMinutes)}</span>
+                    <span className="ml-2 rounded-full bg-[#fbeed3] px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:bg-[#3a2c10] dark:text-[#ffc95e]">
+                      提前 {r.leadMinutes} 分鐘
+                    </span>
+                    <span className="mt-0.5 block text-sm">
+                      {r.district}{r.village}・{r.location}
+                    </span>
+                    <span className="block text-xs text-[var(--dim)]">
+                      週{daysLabel(r.garbageDays)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCancelReminder({
+                        id: r.stopId,
+                        location: r.location,
+                        garbageDays: r.garbageDays,
+                      })
+                    }
+                    className="min-h-10 shrink-0 rounded-full bg-[var(--bg)] px-3 text-xs font-semibold text-red-600 dark:text-red-400"
+                  >
+                    取消提醒
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <RecycleGuide />
 
         <footer className="mt-10 border-t border-[var(--border)] pt-4 text-xs leading-5 text-[var(--dim)]">
           <p>

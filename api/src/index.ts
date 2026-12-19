@@ -177,6 +177,8 @@ app.get("/api/state", async (c) => {
     sourceUpdatedAt: meta.get("sourceUpdatedAt") || null,
     lastRefreshAt: meta.get("lastRefreshAt") || null,
     lastRefreshError: meta.get("lastRefreshError") || null,
+    notice: meta.get("notice") || null,
+    noticeUrl: meta.get("noticeUrl") || null,
     districts: districtRows.map((r) => r.district),
   });
 });
