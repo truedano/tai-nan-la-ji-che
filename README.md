@@ -16,6 +16,7 @@
 
 - **地點查詢**：支援 GPS 自動定位或手動輸入地址搜尋附近清運點。
 - **今日剩餘班次**：自動過濾已過時段，顯示今天還剩哪幾班垃圾車。
+- **時段篩選**：支援快捷時段（全部／上午／下午／晚上）與自訂起訖時間篩選（支援單邊輸入），快速找出特定時段的班次。
 - **步行時間與導航**：顯示預估步行時間，並提供 Google 地圖一鍵導航。
 - **互動地圖**：在地圖上檢視各清運站點位置與詳細資訊。
 - **到站提醒（Android App 限定）**：可為站點設定提前 5 / 10 / 15 分鐘的本地重複通知，不需依賴伺服器推播。
@@ -50,6 +51,7 @@ A Tainan City garbage truck collection point and schedule lookup tool to help yo
 
 - **Location Search**: Use GPS geolocation or enter an address manually to find nearby collection points.
 - **Remaining Pickups Today**: Automatically filters out past schedules and shows only the remaining pickups for today.
+- **Time-Range Filtering**: Filter schedules by quick presets (All / Morning / Afternoon / Evening) or a custom start/end time range (single-sided bounds supported).
 - **Walking Time & Navigation**: Estimates walking time and provides one-tap Google Maps navigation.
 - **Interactive Map**: View collection points and their details directly on the map.
 - **Pickup Reminders (Android App only)**: Schedule recurring local notifications 5 / 10 / 15 minutes before pickup with no backend push required.
