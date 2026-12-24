@@ -32,8 +32,11 @@ import {
   fmtDistance,
   fmtTime,
   haversineM,
+  parseTimeInput,
+  resolveTimeRange,
   taipeiNow,
   walkMinutes,
+  type TimePreset,
 } from "./lib/schedule";
 import { ApkUpdater, detectPlatformLabel, formatAppVersion, isAndroidNative } from "./lib/updater";
 
@@ -124,6 +127,9 @@ export function App() {
   const [center, setCenter] = useState<Center | null>(null);
   const [radiusM, setRadiusM] = useState(800);
   const [sortBy, setSortBy] = useState<"distance" | "time">("distance");
+  const [timePreset, setTimePreset] = useState<TimePreset>("all");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [dayOffset, setDayOffset] = useState(0);
   const [showMap, setShowMap] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -338,9 +344,26 @@ export function App() {
   const stops = useMemo(() => nearby.data?.stops ?? [], [nearby.data]);
   const viewWeekday = ((now.weekday - 1 + dayOffset) % 7) + 1;
 
-  const dayRuns = useMemo(
+  const timeRange = useMemo(
+    () => resolveTimeRange(timePreset, customStart, customEnd),
+    [timePreset, customStart, customEnd],
+  );
+
+  const timeRangeInvalid = useMemo(() => {
+    if (timePreset !== "custom") return false;
+    const s = parseTimeInput(customStart);
+    const e = parseTimeInput(customEnd);
+    return s !== null && e !== null && s > e;
+  }, [timePreset, customStart, customEnd]);
+
+  const dayRunsAll = useMemo(
     () => computeDayRuns(stops, viewWeekday, dayOffset, now.minutes, sortBy),
     [stops, viewWeekday, dayOffset, now.minutes, sortBy],
+  );
+
+  const dayRuns = useMemo(
+    () => computeDayRuns(stops, viewWeekday, dayOffset, now.minutes, sortBy, timeRange),
+    [stops, viewWeekday, dayOffset, now.minutes, sortBy, timeRange],
   );
 
   const todayHasService = useMemo(
@@ -349,9 +372,9 @@ export function App() {
   );
 
   const nextService = useMemo(() => {
-    if (dayOffset !== 0 || dayRuns.length > 0) return null;
+    if (dayOffset !== 0 || dayRunsAll.length > 0) return null;
     return findNextService(stops, now.weekday);
-  }, [dayOffset, dayRuns.length, stops, now.weekday]);
+  }, [dayOffset, dayRunsAll.length, stops, now.weekday]);
 
   const nextRun =
     dayOffset === 0
@@ -860,7 +883,7 @@ export function App() {
               </section>
             )}
 
-            {nearby.isSuccess && stops.length > 0 && dayOffset === 0 && dayRuns.length === 0 && (
+            {nearby.isSuccess && stops.length > 0 && dayOffset === 0 && dayRunsAll.length === 0 && (
               <section className="mt-6 rounded-[var(--radius)] bg-[var(--surface)] p-5">
                 <h3 className="text-lg font-bold">
                   {todayHasService ? "今天的班次都過了" : `今天（週${WEEKDAY_LABEL[now.weekday]}）附近停收`}
@@ -970,13 +993,15 @@ export function App() {
               </section>
             )}
 
-            {dayRuns.length > 0 && (
+            {dayRunsAll.length > 0 && (
               <>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-bold">
-                    {dayOffset === 0
-                      ? `今天還剩 ${dayRuns.length} 班`
-                      : `${dayOffset === 1 ? "明天" : `週${WEEKDAY_LABEL[viewWeekday]}`}共 ${dayRuns.length} 班`}
+                    {timeRange
+                      ? `此時段共 ${dayRuns.length} 班`
+                      : dayOffset === 0
+                        ? `今天還剩 ${dayRuns.length} 班`
+                        : `${dayOffset === 1 ? "明天" : `週${WEEKDAY_LABEL[viewWeekday]}`}共 ${dayRuns.length} 班`}
                     <span className="ml-2 text-sm font-normal text-[var(--dim)]">
                       {sortBy === "distance" ? "越近越上面" : "越早越上面"}
                     </span>
@@ -1018,6 +1043,116 @@ export function App() {
                     </button>
                   </div>
                 </div>
+
+                <div
+                  className="mt-3 flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="時段篩選"
+                >
+                  {(
+                    [
+                      ["all", "全部"],
+                      ["morning", "上午"],
+                      ["afternoon", "下午"],
+                      ["evening", "晚上"],
+                      ["custom", "自訂時間"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        setTimePreset(value);
+                        setListLimit(60);
+                        setRoadLimit(15);
+                      }}
+                      aria-pressed={timePreset === value}
+                      className={`min-h-9 rounded-full px-3.5 text-sm ${
+                        timePreset === value
+                          ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
+                          : "bg-[var(--surface)] text-[var(--dim)]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {timePreset === "custom" && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-[var(--surface)] px-3.5 py-2.5 text-sm">
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-[var(--dim)]">開始</span>
+                      <input
+                        type="time"
+                        value={customStart}
+                        onChange={(e) => {
+                          setCustomStart(e.target.value);
+                          setListLimit(60);
+                          setRoadLimit(15);
+                        }}
+                        className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-sm tabular-nums"
+                      />
+                    </label>
+                    <span className="text-[var(--dim)]">～</span>
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-[var(--dim)]">結束</span>
+                      <input
+                        type="time"
+                        value={customEnd}
+                        onChange={(e) => {
+                          setCustomEnd(e.target.value);
+                          setListLimit(60);
+                          setRoadLimit(15);
+                        }}
+                        className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 text-sm tabular-nums"
+                      />
+                    </label>
+                    {(customStart || customEnd) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomStart("");
+                          setCustomEnd("");
+                          setListLimit(60);
+                          setRoadLimit(15);
+                        }}
+                        className="min-h-9 rounded-full bg-[var(--bg)] px-3 text-xs font-medium text-[var(--dim)]"
+                      >
+                        清除
+                      </button>
+                    )}
+                    {timeRangeInvalid && (
+                      <p className="w-full text-xs text-red-600 dark:text-red-400">
+                        結束時間需晚於開始時間，目前尚未套用篩選。
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {dayRuns.length === 0 ? (
+                  <section className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-5">
+                    <h4 className="font-bold">此時段沒有班次</h4>
+                    <p className="mt-1 text-sm text-[var(--dim)]">
+                      {timeRange
+                        ? `${fmtTime(timeRange.start)}～${fmtTime(timeRange.end)} 沒有符合的垃圾車，試試其他時段或放寬範圍。`
+                        : "換個時段看看。"}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTimePreset("all");
+                        setCustomStart("");
+                        setCustomEnd("");
+                        setListLimit(60);
+                        setRoadLimit(15);
+                      }}
+                      className="mt-3 min-h-10 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                    >
+                      清除篩選
+                    </button>
+                  </section>
+                ) : (
+                  <>
 
                 {showMap && (
                   <div className="mt-3 overflow-hidden rounded-[var(--radius)]">
@@ -1143,10 +1278,12 @@ export function App() {
                 <p className="mt-2 text-xs leading-5 text-[var(--dim)]">
                   表定時間會因路況與清運量誤差幾分鐘，建議提早 5 分鐘到站點等候。步行時間為直線距離估計，實際路線以導航為準。
                 </p>
+                  </>
+                )}
               </>
             )}
 
-            {dayOffset !== 0 && nearby.isSuccess && stops.length > 0 && dayRuns.length === 0 && (
+            {dayOffset !== 0 && nearby.isSuccess && stops.length > 0 && dayRunsAll.length === 0 && (
               <section className="mt-6 rounded-[var(--radius)] bg-[var(--surface)] p-5">
                 <h3 className="font-bold">
                   {dayOffset === 1 ? "明天" : `週${WEEKDAY_LABEL[viewWeekday]}`}附近停收
@@ -1161,6 +1298,7 @@ export function App() {
               const roadDayRuns = roadInfo.stops
                 .filter((s) => s.garbageDays.includes(String(viewWeekday)))
                 .filter((s) => dayOffset !== 0 || s.minutes >= now.minutes)
+                .filter((s) => !timeRange || (s.minutes >= timeRange.start && s.minutes <= timeRange.end))
                 .map((s) => ({
                   ...s,
                   distanceM: haversineM(center.lat, center.lng, s.lat, s.lng),

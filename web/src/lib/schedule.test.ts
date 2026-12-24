@@ -5,6 +5,8 @@ import {
   findNextService,
   fmtDistance,
   fmtTime,
+  parseTimeInput,
+  resolveTimeRange,
   taipeiNow,
   walkMinutes,
 } from "./schedule";
@@ -97,5 +99,58 @@ describe("computeDayRuns & findNextService", () => {
     expect(next?.weekday).toBe(1);
     expect(next?.stop.id).toBe(2);
     expect(next?.count).toBe(2);
+  });
+
+  it("filters day runs by inclusive time range", () => {
+    const ranged = computeDayRuns(sampleStops, 2, 1, 0, "time", {
+      start: 17 * 60 + 30,
+      end: 18 * 60,
+    });
+    expect(ranged.map((s) => s.id)).toEqual([1]);
+
+    const exactBoundary = computeDayRuns(sampleStops, 2, 1, 0, "time", {
+      start: 17 * 60,
+      end: 19 * 60 + 30,
+    });
+    expect(exactBoundary.map((s) => s.id)).toEqual([2, 1, 3]);
+  });
+});
+
+describe("parseTimeInput & resolveTimeRange", () => {
+  it("parses valid HH:MM time strings into minutes", () => {
+    expect(parseTimeInput("00:00")).toBe(0);
+    expect(parseTimeInput("09:30")).toBe(9 * 60 + 30);
+    expect(parseTimeInput("23:59")).toBe(23 * 60 + 59);
+  });
+
+  it("returns null for empty or invalid time strings", () => {
+    expect(parseTimeInput("")).toBeNull();
+    expect(parseTimeInput("24:00")).toBeNull();
+    expect(parseTimeInput("12:60")).toBeNull();
+    expect(parseTimeInput("bad")).toBeNull();
+  });
+
+  it("resolves preset time ranges", () => {
+    expect(resolveTimeRange("all", "", "")).toBeNull();
+    expect(resolveTimeRange("morning", "", "")).toEqual({ start: 0, end: 11 * 60 + 59 });
+    expect(resolveTimeRange("afternoon", "", "")).toEqual({ start: 12 * 60, end: 16 * 60 + 59 });
+    expect(resolveTimeRange("evening", "", "")).toEqual({ start: 17 * 60, end: 23 * 60 + 59 });
+  });
+
+  it("resolves custom time ranges including single-sided bounds and rejects inverted ranges", () => {
+    expect(resolveTimeRange("custom", "18:00", "19:30")).toEqual({
+      start: 18 * 60,
+      end: 19 * 60 + 30,
+    });
+    expect(resolveTimeRange("custom", "18:00", "")).toEqual({
+      start: 18 * 60,
+      end: 23 * 60 + 59,
+    });
+    expect(resolveTimeRange("custom", "", "19:30")).toEqual({
+      start: 0,
+      end: 19 * 60 + 30,
+    });
+    expect(resolveTimeRange("custom", "", "")).toBeNull();
+    expect(resolveTimeRange("custom", "20:00", "18:00")).toBeNull();
   });
 });

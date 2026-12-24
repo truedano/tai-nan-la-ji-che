@@ -57,16 +57,56 @@ export function daysLabel(days: string): string {
   return [...days].map((d) => WEEKDAY_LABEL[Number(d)] ?? d).join("、");
 }
 
+export interface TimeRange {
+  start: number;
+  end: number;
+}
+
+export type TimePreset = "all" | "morning" | "afternoon" | "evening" | "custom";
+
+export const TIME_PRESET_RANGES: Record<Exclude<TimePreset, "all" | "custom">, TimeRange> = {
+  morning: { start: 0, end: 11 * 60 + 59 },
+  afternoon: { start: 12 * 60, end: 16 * 60 + 59 },
+  evening: { start: 17 * 60, end: 23 * 60 + 59 },
+};
+
+export function parseTimeInput(value: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
+}
+
+export function resolveTimeRange(
+  preset: TimePreset,
+  customStart: string,
+  customEnd: string,
+): TimeRange | null {
+  if (preset === "all") return null;
+  if (preset !== "custom") return TIME_PRESET_RANGES[preset];
+  const s = parseTimeInput(customStart);
+  const e = parseTimeInput(customEnd);
+  if (s === null && e === null) return null;
+  const start = s ?? 0;
+  const end = e ?? 23 * 60 + 59;
+  if (start > end) return null;
+  return { start, end };
+}
+
 export function computeDayRuns(
   stops: NearbyStop[],
   viewWeekday: number,
   dayOffset: number,
   nowMinutes: number,
   sortBy: "distance" | "time",
+  timeRange?: TimeRange | null,
 ): NearbyStop[] {
   return stops
     .filter((s) => s.garbageDays.includes(String(viewWeekday)))
     .filter((s) => dayOffset !== 0 || s.minutes >= nowMinutes)
+    .filter((s) => !timeRange || (s.minutes >= timeRange.start && s.minutes <= timeRange.end))
     .sort((a, b) =>
       sortBy === "distance"
         ? a.distanceM - b.distanceM || a.minutes - b.minutes
