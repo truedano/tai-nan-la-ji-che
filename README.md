@@ -24,7 +24,7 @@
 - **回收分類與大型家具資訊**：內建一般垃圾、資源回收、廚餘分類與大型家具預約清運說明，並附環保局官網連結。
 - **多平台支援**：
   - **網頁 / PWA**：開啟即用，支援一鍵加入手機桌面當作獨立 App 使用，有新版時會跳出更新提示。
-  - **Android App**：可從 GitHub Releases 下載安裝 APK，開啟 App 時會自動檢查並提示更新。
+  - **Android App**：可從 GitHub Releases 下載安裝 APK，開啟 App 時僅自動檢查 APK 更新，不會顯示網頁版更新提示。
 
 ### 如何加入手機桌面（當作 App 使用）
 
@@ -59,7 +59,7 @@ A Tainan City garbage truck collection point and schedule lookup tool to help yo
 - **Recycling & Bulky Waste Guide**: Built-in reference for general trash, recycling, food waste, and bulky waste reservation rules with official EPA links.
 - **Cross-Platform**:
   - **Web / PWA**: Works in desktop and mobile browsers, and can be added to your phone's home screen as a standalone app with update notifications.
-  - **Android App**: Download and install the APK from GitHub Releases; the app automatically checks for and prompts updates on launch.
+  - **Android App**: Download and install the APK from GitHub Releases; the app checks for APK updates on launch without showing web/PWA update prompts.
 
 ### Add to Home Screen
 
