@@ -20,7 +20,7 @@
 - **步行時間與導航**：顯示預估步行時間，並提供 Google 地圖一鍵導航。
 - **互動地圖**：在地圖上檢視各清運站點位置與詳細資訊。
 - **到站提醒（Android App 限定）**：可為站點設定提前 5 / 10 / 15 分鐘的本地重複通知，不需依賴伺服器推播。
-- **停收與清運異動公告**：首頁整合環保局公告連結，遇到連假或颱風停收時可透過公告橫幅即時提醒。
+- **停收與清運異動公告**：整合環保局清運最新消息（`clean.tnepb.gov.tw`），後端定時自動偵測連假、颱風或臨時停收公告並於首頁橫幅提醒。
 - **回收分類與大型家具資訊**：內建一般垃圾、資源回收、廚餘分類與大型家具預約清運說明，並附環保局官網連結。
 - **多平台支援**：
   - **網頁 / PWA**：開啟即用，支援一鍵加入手機桌面當作獨立 App 使用，有新版時會跳出更新提示。
@@ -55,7 +55,7 @@ A Tainan City garbage truck collection point and schedule lookup tool to help yo
 - **Walking Time & Navigation**: Estimates walking time and provides one-tap Google Maps navigation.
 - **Interactive Map**: View collection points and their details directly on the map.
 - **Pickup Reminders (Android App only)**: Schedule recurring local notifications 5 / 10 / 15 minutes before pickup with no backend push required.
-- **Service Disruption Notice**: Links to Tainan EPA announcements and displays a prominent banner when holiday or typhoon suspensions are posted.
+- **Service Disruption Notice**: Integrates with Tainan EPA clean-up news (`clean.tnepb.gov.tw`) and automatically checks for holiday, typhoon, or suspension notices to display in the home banner.
 - **Recycling & Bulky Waste Guide**: Built-in reference for general trash, recycling, food waste, and bulky waste reservation rules with official EPA links.
 - **Cross-Platform**:
   - **Web / PWA**: Works in desktop and mobile browsers, and can be added to your phone's home screen as a standalone app with update notifications.
