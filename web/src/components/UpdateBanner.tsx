@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import {
@@ -6,6 +7,8 @@ import {
   isAndroidNative,
   isIosSafariNotStandalone,
   isStandalonePwa,
+  shouldEnablePwaSw,
+  unregisterServiceWorkers,
   type BeforeInstallPromptEvent,
   type RemoteVersionManifest,
 } from "../lib/updater";
@@ -13,11 +16,47 @@ import {
 const IOS_HINT_DISMISSED_KEY = "tainan-trash:ios-a2hs-dismissed";
 const PWA_INSTALL_DISMISSED_KEY = "tainan-trash:pwa-install-dismissed";
 
-export function UpdateBanner() {
+function PwaUpdatePrompt({ onNeedRefreshChange }: { onNeedRefreshChange: (v: boolean) => void }) {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+
+  useEffect(() => {
+    onNeedRefreshChange(needRefresh);
+  }, [needRefresh, onNeedRefreshChange]);
+
+  if (!needRefresh) return null;
+
+  return (
+    <div className="fixed inset-x-3 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--accent)] bg-[var(--surface)] px-4 py-3 shadow-lg">
+      <div className="min-w-0">
+        <p className="text-sm font-bold">發現網頁新版本</p>
+        <p className="text-xs text-[var(--dim)]">點擊更新即可套用最新功能與修正</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setNeedRefresh(false)}
+          className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs"
+        >
+          稍後
+        </button>
+        <button
+          type="button"
+          onClick={() => updateServiceWorker(true)}
+          className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--on-accent)]"
+        >
+          立即更新
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function UpdateBanner() {
+  const enablePwaSw = shouldEnablePwaSw(Capacitor.isNativePlatform());
+  const [needRefresh, setNeedRefresh] = useState(false);
 
   const [apkUpdate, setApkUpdate] = useState<RemoteVersionManifest | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -25,6 +64,12 @@ export function UpdateBanner() {
   const [apkError, setApkError] = useState<string | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    if (!enablePwaSw && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      void unregisterServiceWorkers(navigator.serviceWorker);
+    }
+  }, [enablePwaSw]);
 
   useEffect(() => {
     if (isIosSafariNotStandalone() && !localStorage.getItem(IOS_HINT_DISMISSED_KEY)) {
@@ -103,30 +148,7 @@ export function UpdateBanner() {
 
   return (
     <>
-      {needRefresh && (
-        <div className="fixed inset-x-3 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--accent)] bg-[var(--surface)] px-4 py-3 shadow-lg">
-          <div className="min-w-0">
-            <p className="text-sm font-bold">發現網頁新版本</p>
-            <p className="text-xs text-[var(--dim)]">點擊更新即可套用最新功能與修正</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setNeedRefresh(false)}
-              className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs"
-            >
-              稍後
-            </button>
-            <button
-              type="button"
-              onClick={() => updateServiceWorker(true)}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--on-accent)]"
-            >
-              立即更新
-            </button>
-          </div>
-        </div>
-      )}
+      {enablePwaSw && <PwaUpdatePrompt onNeedRefreshChange={setNeedRefresh} />}
 
       {apkUpdate && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center">

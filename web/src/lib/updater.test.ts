@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectPlatformLabel, fetchRemoteVersion, formatAppVersion, isStandalonePwa } from "./updater";
+import {
+  detectPlatformLabel,
+  fetchRemoteVersion,
+  formatAppVersion,
+  isStandalonePwa,
+  shouldEnablePwaSw,
+  unregisterServiceWorkers,
+} from "./updater";
 
 describe("isStandalonePwa", () => {
   afterEach(() => {
@@ -120,5 +127,34 @@ describe("detectPlatformLabel", () => {
         userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
       }),
     ).toBe("Web");
+  });
+});
+
+describe("shouldEnablePwaSw & unregisterServiceWorkers", () => {
+  it("disables PWA service worker on native platforms", () => {
+    expect(shouldEnablePwaSw(true)).toBe(false);
+    expect(shouldEnablePwaSw(false)).toBe(true);
+  });
+
+  it("unregisters all existing service worker registrations", async () => {
+    const unregisterA = vi.fn().mockResolvedValue(true);
+    const unregisterB = vi.fn().mockResolvedValue(true);
+    const count = await unregisterServiceWorkers({
+      getRegistrations: vi
+        .fn()
+        .mockResolvedValue([{ unregister: unregisterA }, { unregister: unregisterB }]),
+    });
+    expect(count).toBe(2);
+    expect(unregisterA).toHaveBeenCalledTimes(1);
+    expect(unregisterB).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 0 safely when serviceWorker is unavailable or rejects", async () => {
+    expect(await unregisterServiceWorkers(undefined)).toBe(0);
+    expect(
+      await unregisterServiceWorkers({
+        getRegistrations: vi.fn().mockRejectedValue(new Error("not allowed")),
+      }),
+    ).toBe(0);
   });
 });

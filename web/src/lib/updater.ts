@@ -120,3 +120,22 @@ export function formatAppVersion(
   const base = buildText ? `${normalized} (${buildText})` : normalized;
   return platformLabel ? `${platformLabel} ${base}` : base;
 }
+
+export function shouldEnablePwaSw(isNative: boolean): boolean {
+  return !isNative;
+}
+
+export async function unregisterServiceWorkers(
+  sw?: { getRegistrations(): Promise<ArrayLike<{ unregister(): Promise<boolean> }>> },
+): Promise<number> {
+  if (!sw) return 0;
+  try {
+    const registrations = await sw.getRegistrations();
+    const results = await Promise.all(
+      Array.from(registrations, (reg) => reg.unregister().catch(() => false)),
+    );
+    return results.filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+}
