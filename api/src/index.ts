@@ -13,6 +13,7 @@ import {
   type ParsedAddress,
   type Precision,
 } from "./geo";
+import { detectServiceNotice } from "./notices";
 import * as schema from "./schema";
 import { fetchStops, recordRefreshError, saveStops } from "./stops-sync";
 
@@ -161,6 +162,20 @@ app.use(
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
+const AUTO_NOTICE_TTL_MS = 30 * 60 * 1000;
+const AUTO_NOTICE_RETRY_MS = 5 * 60 * 1000;
+
+async function upsertMeta(
+  db: DrizzleD1Database<typeof schema>,
+  key: string,
+  value: string,
+): Promise<void> {
+  await db
+    .insert(schema.meta)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: schema.meta.key, set: { value } });
+}
+
 app.get("/api/state", async (c) => {
   const db = drizzle(c.env.DB, { schema });
   const metaRows = await db.select().from(schema.meta);
@@ -171,14 +186,43 @@ app.get("/api/state", async (c) => {
     .groupBy(schema.stops.district)
     .orderBy(asc(schema.stops.district));
 
+  let notice = meta.get("notice") || null;
+  let noticeUrl = meta.get("noticeUrl") || null;
+
+  if (!notice) {
+    const checkedAt = Number(meta.get("autoNoticeCheckedAt") ?? 0);
+    const failedAt = Number(meta.get("autoNoticeFailedAt") ?? 0);
+    const nowMs = Date.now();
+    const ttlExpired = !Number.isFinite(checkedAt) || nowMs - checkedAt > AUTO_NOTICE_TTL_MS;
+    const retryReady = !Number.isFinite(failedAt) || nowMs - failedAt > AUTO_NOTICE_RETRY_MS;
+    if (ttlExpired && retryReady) {
+      try {
+        const detected = await detectServiceNotice(fetch, nowMs);
+        await upsertMeta(db, "autoNotice", detected?.notice ?? "");
+        await upsertMeta(db, "autoNoticeUrl", detected?.noticeUrl ?? "");
+        await upsertMeta(db, "autoNoticeCheckedAt", String(nowMs));
+        await upsertMeta(db, "autoNoticeFailedAt", "0");
+        notice = detected?.notice ?? null;
+        noticeUrl = detected?.noticeUrl ?? null;
+      } catch {
+        await upsertMeta(db, "autoNoticeFailedAt", String(nowMs)).catch(() => {});
+        notice = meta.get("autoNotice") || null;
+        noticeUrl = meta.get("autoNoticeUrl") || null;
+      }
+    } else {
+      notice = meta.get("autoNotice") || null;
+      noticeUrl = meta.get("autoNoticeUrl") || null;
+    }
+  }
+
   return c.json({
     stopCount: Number(meta.get("stopCount") ?? 0),
     sourceLabel: meta.get("sourceLabel") ?? "臺南市政府資料開放平台（環境保護局）",
     sourceUpdatedAt: meta.get("sourceUpdatedAt") || null,
     lastRefreshAt: meta.get("lastRefreshAt") || null,
     lastRefreshError: meta.get("lastRefreshError") || null,
-    notice: meta.get("notice") || null,
-    noticeUrl: meta.get("noticeUrl") || null,
+    notice,
+    noticeUrl,
     districts: districtRows.map((r) => r.district),
   });
 });

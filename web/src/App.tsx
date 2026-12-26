@@ -60,7 +60,7 @@ const PRECISION_LABEL: Record<Candidate["precision"], string> = {
 };
 
 const TAINAN_CENTER = { lat: 22.9998, lng: 120.227 };
-const EPA_ANNOUNCEMENT_URL = "https://web.tainan.gov.tw/epb/";
+const EPA_ANNOUNCEMENT_URL = "https://clean.tnepb.gov.tw/newslist.aspx";
 
 function navUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
